@@ -213,3 +213,118 @@ create policy "Users can update own preferences" on user_preferences
 create trigger user_preferences_updated_at
   before update on user_preferences
   for each row execute function update_updated_at();
+
+-- ============================================
+-- Newsletter Email Ingestion Tables
+-- ============================================
+
+-- Gmail accounts table (supports multiple Gmail accounts per user)
+create table gmail_accounts (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  account_email text not null,           -- Email address (e.g., "jason@gmail.com")
+  account_name text,                     -- Friendly name (e.g., "Personal", "Work")
+  refresh_token text not null,
+  access_token text,
+  token_expires_at timestamp with time zone,
+  last_synced timestamp with time zone,
+  sync_days_back smallint default 7,     -- How many days back to fetch emails
+  is_active boolean default true,
+  created_at timestamp with time zone default now(),
+  updated_at timestamp with time zone default now(),
+
+  unique(user_id, account_email)
+);
+
+-- Newsletter sources table (tracks sender filters for email ingestion)
+create table newsletter_sources (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  name text not null,                    -- "The Verge", "Morning Brew", etc.
+  email_from text not null,              -- Sender email to filter (e.g., "newsletter@morningbrew.com")
+  subject_filter text,                   -- Optional subject keyword filter
+  gmail_account_id uuid references gmail_accounts(id) on delete cascade, -- Which Gmail account to fetch from
+  folder_id uuid references folders(id) on delete set null, -- Auto-assign to folder
+  auto_tag text[],                       -- Auto-apply tags
+  is_active boolean default true,
+  last_synced timestamp with time zone,
+  created_at timestamp with time zone default now(),
+  updated_at timestamp with time zone default now(),
+
+  unique(user_id, name)
+);
+
+-- Gmail messages table (deduplication tracking)
+create table gmail_messages (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users(id) on delete cascade not null,
+  gmail_message_id text not null,        -- Gmail's unique message ID
+  gmail_thread_id text,
+  save_id uuid references saves(id) on delete set null, -- Link to created save
+  processed_at timestamp with time zone default now(),
+
+  unique(user_id, gmail_message_id)
+);
+
+-- Extend saves table with newsletter metadata
+alter table saves add column email_from text;
+alter table saves add column email_subject text;
+alter table saves add column gmail_message_id text;
+alter table saves add column newsletter_source_id uuid references newsletter_sources(id) on delete set null;
+
+-- Indexes for performance
+create index gmail_accounts_user_id_idx on gmail_accounts(user_id);
+create index newsletter_sources_user_id_idx on newsletter_sources(user_id);
+create index newsletter_sources_gmail_account_id_idx on newsletter_sources(gmail_account_id);
+create index gmail_messages_user_id_idx on gmail_messages(user_id);
+create index gmail_messages_gmail_message_id_idx on gmail_messages(gmail_message_id);
+create index saves_newsletter_source_id_idx on saves(newsletter_source_id);
+create index saves_gmail_message_id_idx on saves(gmail_message_id);
+
+-- RLS policies for gmail_accounts
+alter table gmail_accounts enable row level security;
+
+create policy "Users can view own gmail accounts" on gmail_accounts
+  for select using (auth.uid() = user_id);
+
+create policy "Users can insert own gmail accounts" on gmail_accounts
+  for insert with check (auth.uid() = user_id);
+
+create policy "Users can update own gmail accounts" on gmail_accounts
+  for update using (auth.uid() = user_id);
+
+create policy "Users can delete own gmail accounts" on gmail_accounts
+  for delete using (auth.uid() = user_id);
+
+-- RLS policies for newsletter_sources
+alter table newsletter_sources enable row level security;
+
+create policy "Users can view own newsletter sources" on newsletter_sources
+  for select using (auth.uid() = user_id);
+
+create policy "Users can insert own newsletter sources" on newsletter_sources
+  for insert with check (auth.uid() = user_id);
+
+create policy "Users can update own newsletter sources" on newsletter_sources
+  for update using (auth.uid() = user_id);
+
+create policy "Users can delete own newsletter sources" on newsletter_sources
+  for delete using (auth.uid() = user_id);
+
+-- RLS policies for gmail_messages
+alter table gmail_messages enable row level security;
+
+create policy "Users can view own gmail messages" on gmail_messages
+  for select using (auth.uid() = user_id);
+
+create policy "Users can insert own gmail messages" on gmail_messages
+  for insert with check (auth.uid() = user_id);
+
+-- Triggers for updated_at
+create trigger gmail_accounts_updated_at
+  before update on gmail_accounts
+  for each row execute function update_updated_at();
+
+create trigger newsletter_sources_updated_at
+  before update on newsletter_sources
+  for each row execute function update_updated_at();

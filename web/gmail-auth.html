@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gmail Authorization - Stash</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #f9fafb;
+    }
+
+    .container {
+      text-align: center;
+      padding: 40px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+      max-width: 500px;
+    }
+
+    h1 {
+      color: #1f2937;
+      margin-bottom: 16px;
+    }
+
+    .status {
+      color: #6b7280;
+      margin-bottom: 24px;
+    }
+
+    .status.error {
+      color: #ef4444;
+    }
+
+    .status.success {
+      color: #10b981;
+    }
+
+    .spinner {
+      border: 3px solid #f3f4f6;
+      border-top: 3px solid #6366f1;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 12px 24px;
+      background: #6366f1;
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      margin-top: 20px;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background: #4f46e5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Connecting Gmail Account</h1>
+    <div class="spinner" id="spinner"></div>
+    <p class="status" id="status">Processing authorization...</p>
+    <a href="/" class="btn" id="return-btn" style="display: none;">Return to Stash</a>
+  </div>
+
+  <script type="module">
+    import { CONFIG } from './config.js';
+
+    async function handleOAuthCallback() {
+      const statusEl = document.getElementById('status');
+      const spinnerEl = document.getElementById('spinner');
+      const returnBtn = document.getElementById('return-btn');
+
+      try {
+        // Get authorization code from URL
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const error = params.get('error');
+
+        if (error) {
+          throw new Error(`Authorization failed: ${error}`);
+        }
+
+        if (!code) {
+          throw new Error('No authorization code received');
+        }
+
+        // Get account name from localStorage (set before redirect)
+        const accountName = localStorage.getItem('gmail_account_name') || '';
+        localStorage.removeItem('gmail_account_name');
+
+        statusEl.textContent = 'Exchanging authorization code for tokens...';
+
+        // Call gmail-oauth Edge Function
+        const response = await fetch(
+          `${CONFIG.SUPABASE_URL}/functions/v1/gmail-oauth`,
+          {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              code,
+              user_id: CONFIG.USER_ID,
+              account_name: accountName,
+            }),
+          }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.error || 'Failed to connect Gmail account');
+        }
+
+        spinnerEl.style.display = 'none';
+        statusEl.textContent = `✅ Successfully connected ${result.account.email}!`;
+        statusEl.className = 'status success';
+        returnBtn.style.display = 'inline-block';
+
+        // Redirect back to main app after 2 seconds
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 2000);
+
+      } catch (err) {
+        console.error('OAuth error:', err);
+        spinnerEl.style.display = 'none';
+        statusEl.textContent = `❌ ${err.message}`;
+        statusEl.className = 'status error';
+        returnBtn.style.display = 'inline-block';
+      }
+    }
+
+    // Run on page load
+    handleOAuthCallback();
+  </script>
+</body>
+</html>

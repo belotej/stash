@@ -261,6 +261,72 @@ class StashApp {
     document.getElementById('digest-enabled').addEventListener('change', () => {
       this.updateDigestOptionsState();
     });
+
+    // Newsletter Settings Modal
+    const newsletterModal = document.getElementById('newsletter-modal');
+
+    document.getElementById('newsletter-settings-btn').addEventListener('click', () => {
+      this.showNewsletterModal();
+    });
+
+    newsletterModal.querySelectorAll('.modal-close-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.hideNewsletterModal();
+      });
+    });
+
+    newsletterModal.querySelector('.modal-overlay').addEventListener('click', () => {
+      this.hideNewsletterModal();
+    });
+
+    // Connect Gmail button
+    document.getElementById('gmail-connect-btn').addEventListener('click', () => {
+      this.showConnectGmailModal();
+    });
+
+    // Sync newsletters button
+    document.getElementById('sync-newsletters-btn').addEventListener('click', () => {
+      this.syncNewsletters();
+    });
+
+    // Add newsletter source button
+    document.getElementById('add-newsletter-source-btn').addEventListener('click', () => {
+      this.showAddNewsletterSourceModal();
+    });
+
+    // Connect Gmail Modal
+    const connectGmailModal = document.getElementById('connect-gmail-modal');
+
+    connectGmailModal.querySelectorAll('.modal-close-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.hideConnectGmailModal();
+      });
+    });
+
+    connectGmailModal.querySelector('.modal-overlay').addEventListener('click', () => {
+      this.hideConnectGmailModal();
+    });
+
+    document.getElementById('proceed-gmail-auth-btn').addEventListener('click', () => {
+      this.connectGmail();
+    });
+
+    // Add Newsletter Source Modal
+    const addSourceModal = document.getElementById('add-newsletter-source-modal');
+
+    addSourceModal.querySelectorAll('.modal-close-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.hideAddNewsletterSourceModal();
+      });
+    });
+
+    addSourceModal.querySelector('.modal-overlay').addEventListener('click', () => {
+      this.hideAddNewsletterSourceModal();
+    });
+
+    document.getElementById('save-newsletter-source-btn').addEventListener('click', () => {
+      this.saveNewsletterSource();
+    });
   }
 
   showAuthScreen() {
@@ -1561,6 +1627,403 @@ class StashApp {
     } finally {
       saveBtn.disabled = false;
       saveBtn.textContent = 'Save Settings';
+    }
+  }
+
+  // Newsletter Settings Methods
+  showNewsletterModal() {
+    const modal = document.getElementById('newsletter-modal');
+    modal.classList.remove('hidden');
+    this.loadGmailAccounts();
+    this.loadNewsletterSources();
+  }
+
+  hideNewsletterModal() {
+    const modal = document.getElementById('newsletter-modal');
+    modal.classList.add('hidden');
+  }
+
+  async loadGmailAccounts() {
+    try {
+      const { data, error } = await this.supabase
+        .from('gmail_accounts')
+        .select('*')
+        .eq('user_id', this.user.id)
+        .order('created_at');
+
+      if (error) throw error;
+
+      this.gmailAccounts = data || [];
+      this.renderGmailAccounts();
+    } catch (error) {
+      console.error('Error loading Gmail accounts:', error);
+    }
+  }
+
+  renderGmailAccounts() {
+    const container = document.getElementById('gmail-accounts-list');
+
+    if (!this.gmailAccounts || this.gmailAccounts.length === 0) {
+      container.innerHTML = '<p class="text-muted">No Gmail accounts connected</p>';
+      return;
+    }
+
+    container.innerHTML = this.gmailAccounts.map(account => {
+      const lastSynced = account.last_synced
+        ? new Date(account.last_synced).toLocaleString()
+        : 'Never';
+
+      return `
+        <div class="gmail-account-item" data-id="${account.id}">
+          <div class="account-info">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <div class="account-details">
+              <strong>${this.escapeHtml(account.account_email)}</strong>
+              ${account.account_name ? `<span class="account-name">(${this.escapeHtml(account.account_name)})</span>` : ''}
+              <div class="text-muted small">Last synced: ${lastSynced}</div>
+            </div>
+          </div>
+          <button class="btn small danger disconnect-gmail-btn" data-id="${account.id}">Disconnect</button>
+        </div>
+      `;
+    }).join('');
+
+    // Bind disconnect buttons
+    container.querySelectorAll('.disconnect-gmail-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const accountId = e.currentTarget.dataset.id;
+        this.disconnectGmailAccount(accountId);
+      });
+    });
+  }
+
+  showConnectGmailModal() {
+    const modal = document.getElementById('connect-gmail-modal');
+    modal.classList.remove('hidden');
+    document.getElementById('gmail-account-name').value = '';
+  }
+
+  hideConnectGmailModal() {
+    const modal = document.getElementById('connect-gmail-modal');
+    modal.classList.add('hidden');
+  }
+
+  async connectGmail() {
+    const accountName = document.getElementById('gmail-account-name').value.trim();
+
+    // Store account name in localStorage for use after OAuth redirect
+    if (accountName) {
+      localStorage.setItem('gmail_account_name', accountName);
+    }
+
+    // Build Google OAuth URL
+    const clientId = CONFIG.GOOGLE_OAUTH_CLIENT_ID;
+    const redirectUri = `${window.location.origin}/gmail-auth.html`;
+    const scope = 'https://www.googleapis.com/auth/gmail.readonly';
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?` +
+      `client_id=${encodeURIComponent(clientId)}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=code` +
+      `&scope=${encodeURIComponent(scope)}` +
+      `&access_type=offline` +
+      `&prompt=consent`;
+
+    // Redirect to Google OAuth
+    window.location.href = authUrl;
+  }
+
+  async disconnectGmailAccount(accountId) {
+    if (!confirm('Are you sure you want to disconnect this Gmail account? Newsletter sources using this account will stop syncing.')) {
+      return;
+    }
+
+    try {
+      const { error } = await this.supabase
+        .from('gmail_accounts')
+        .delete()
+        .eq('id', accountId);
+
+      if (error) throw error;
+
+      await this.loadGmailAccounts();
+      await this.loadNewsletterSources(); // Refresh sources list
+    } catch (error) {
+      console.error('Error disconnecting Gmail account:', error);
+      alert('Failed to disconnect account. Please try again.');
+    }
+  }
+
+  async syncNewsletters() {
+    const btn = document.getElementById('sync-newsletters-btn');
+    const status = document.getElementById('sync-status');
+
+    btn.disabled = true;
+    const originalHTML = btn.innerHTML;
+    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="spinning"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg> Syncing...';
+    status.classList.add('hidden');
+
+    try {
+      const response = await fetch(
+        `${CONFIG.SUPABASE_URL}/functions/v1/sync-newsletters`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ user_id: CONFIG.USER_ID })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Sync failed');
+      }
+
+      status.textContent = `✅ Synced! ${result.new_saves} new newsletters added, ${result.duplicates_skipped} duplicates skipped.`;
+      status.className = 'newsletter-status success';
+      status.classList.remove('hidden');
+
+      // Reload saves if on main view
+      this.loadSaves();
+
+      // Reload accounts to update last synced time
+      await this.loadGmailAccounts();
+
+    } catch (error) {
+      console.error('Sync error:', error);
+      status.textContent = `❌ ${error.message}`;
+      status.className = 'newsletter-status error';
+      status.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalHTML;
+    }
+  }
+
+  async loadNewsletterSources() {
+    try {
+      const { data, error } = await this.supabase
+        .from('newsletter_sources')
+        .select(`
+          *,
+          gmail_accounts (account_email, account_name),
+          folders (name, color)
+        `)
+        .eq('user_id', this.user.id)
+        .order('name');
+
+      if (error) throw error;
+
+      this.newsletterSources = data || [];
+      this.renderNewsletterSources();
+    } catch (error) {
+      console.error('Error loading newsletter sources:', error);
+    }
+  }
+
+  renderNewsletterSources() {
+    const container = document.getElementById('newsletter-sources-list');
+
+    if (!this.newsletterSources || this.newsletterSources.length === 0) {
+      container.innerHTML = '<p class="text-muted">No newsletter sources configured</p>';
+      return;
+    }
+
+    container.innerHTML = this.newsletterSources.map(source => {
+      const lastSynced = source.last_synced
+        ? new Date(source.last_synced).toLocaleString()
+        : 'Never';
+
+      const gmailAccount = source.gmail_accounts
+        ? `${source.gmail_accounts.account_email}`
+        : 'Unknown';
+
+      return `
+        <div class="newsletter-source-item" data-id="${source.id}">
+          <div class="source-info">
+            <strong>${this.escapeHtml(source.name)}</strong>
+            <div class="source-details">
+              <span class="source-email">${this.escapeHtml(source.email_from)}</span>
+              ${source.subject_filter ? `<span class="source-subject">Subject: ${this.escapeHtml(source.subject_filter)}</span>` : ''}
+            </div>
+            <div class="text-muted small">
+              Account: ${this.escapeHtml(gmailAccount)} • Last synced: ${lastSynced}
+            </div>
+          </div>
+          <div class="source-actions">
+            <button class="btn small edit-source-btn" data-id="${source.id}">Edit</button>
+            <button class="btn small danger delete-source-btn" data-id="${source.id}">Delete</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Bind action buttons
+    container.querySelectorAll('.edit-source-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const sourceId = e.currentTarget.dataset.id;
+        this.editNewsletterSource(sourceId);
+      });
+    });
+
+    container.querySelectorAll('.delete-source-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const sourceId = e.currentTarget.dataset.id;
+        this.deleteNewsletterSource(sourceId);
+      });
+    });
+  }
+
+  showAddNewsletterSourceModal(editMode = false, sourceId = null) {
+    const modal = document.getElementById('add-newsletter-source-modal');
+    const title = document.getElementById('newsletter-source-modal-title');
+
+    title.textContent = editMode ? 'Edit Newsletter Source' : 'Add Newsletter Source';
+    modal.dataset.editMode = editMode;
+    modal.dataset.sourceId = sourceId || '';
+
+    // Populate Gmail account dropdown
+    const gmailSelect = document.getElementById('source-gmail-account');
+    gmailSelect.innerHTML = '<option value="">Select Gmail Account</option>' +
+      this.gmailAccounts.map(account => {
+        const label = account.account_name
+          ? `${account.account_email} (${account.account_name})`
+          : account.account_email;
+        return `<option value="${account.id}">${this.escapeHtml(label)}</option>`;
+      }).join('');
+
+    // Populate folders dropdown
+    const folderSelect = document.getElementById('source-folder');
+    folderSelect.innerHTML = '<option value="">No folder</option>' +
+      this.folders.map(folder =>
+        `<option value="${folder.id}">${this.escapeHtml(folder.name)}</option>`
+      ).join('');
+
+    // Clear form if adding new
+    if (!editMode) {
+      document.getElementById('source-name').value = '';
+      document.getElementById('source-email-from').value = '';
+      document.getElementById('source-subject-filter').value = '';
+      document.getElementById('source-gmail-account').value = '';
+      document.getElementById('source-folder').value = '';
+      document.getElementById('source-tags').value = '';
+    }
+
+    modal.classList.remove('hidden');
+    document.getElementById('newsletter-source-status').classList.add('hidden');
+  }
+
+  hideAddNewsletterSourceModal() {
+    const modal = document.getElementById('add-newsletter-source-modal');
+    modal.classList.add('hidden');
+  }
+
+  async editNewsletterSource(sourceId) {
+    const source = this.newsletterSources.find(s => s.id === sourceId);
+    if (!source) return;
+
+    this.showAddNewsletterSourceModal(true, sourceId);
+
+    // Populate form
+    document.getElementById('source-name').value = source.name;
+    document.getElementById('source-email-from').value = source.email_from;
+    document.getElementById('source-subject-filter').value = source.subject_filter || '';
+    document.getElementById('source-gmail-account').value = source.gmail_account_id || '';
+    document.getElementById('source-folder').value = source.folder_id || '';
+    document.getElementById('source-tags').value = source.auto_tag ? source.auto_tag.join(', ') : '';
+  }
+
+  async saveNewsletterSource() {
+    const modal = document.getElementById('add-newsletter-source-modal');
+    const editMode = modal.dataset.editMode === 'true';
+    const sourceId = modal.dataset.sourceId;
+    const status = document.getElementById('newsletter-source-status');
+    const saveBtn = document.getElementById('save-newsletter-source-btn');
+
+    const name = document.getElementById('source-name').value.trim();
+    const emailFrom = document.getElementById('source-email-from').value.trim();
+    const subjectFilter = document.getElementById('source-subject-filter').value.trim();
+    const gmailAccountId = document.getElementById('source-gmail-account').value;
+    const folderId = document.getElementById('source-folder').value || null;
+    const tagsInput = document.getElementById('source-tags').value;
+    const tags = tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(Boolean) : null;
+
+    // Validation
+    if (!name || !emailFrom || !gmailAccountId) {
+      status.textContent = 'Please fill in all required fields';
+      status.className = 'newsletter-status error';
+      status.classList.remove('hidden');
+      return;
+    }
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    try {
+      const sourceData = {
+        user_id: this.user.id,
+        name,
+        email_from: emailFrom,
+        subject_filter: subjectFilter || null,
+        gmail_account_id: gmailAccountId,
+        folder_id: folderId,
+        auto_tag: tags,
+      };
+
+      if (editMode) {
+        const { error } = await this.supabase
+          .from('newsletter_sources')
+          .update(sourceData)
+          .eq('id', sourceId);
+
+        if (error) throw error;
+      } else {
+        const { error } = await this.supabase
+          .from('newsletter_sources')
+          .insert(sourceData);
+
+        if (error) throw error;
+      }
+
+      this.hideAddNewsletterSourceModal();
+      await this.loadNewsletterSources();
+
+    } catch (error) {
+      console.error('Error saving newsletter source:', error);
+      status.textContent = error.message || 'Failed to save source';
+      status.className = 'newsletter-status error';
+      status.classList.remove('hidden');
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Source';
+    }
+  }
+
+  async deleteNewsletterSource(sourceId) {
+    const source = this.newsletterSources.find(s => s.id === sourceId);
+    if (!source) return;
+
+    if (!confirm(`Delete newsletter source "${source.name}"?`)) {
+      return;
+    }
+
+    try {
+      const { error } = await this.supabase
+        .from('newsletter_sources')
+        .delete()
+        .eq('id', sourceId);
+
+      if (error) throw error;
+
+      await this.loadNewsletterSources();
+    } catch (error) {
+      console.error('Error deleting newsletter source:', error);
+      alert('Failed to delete source. Please try again.');
     }
   }
 }

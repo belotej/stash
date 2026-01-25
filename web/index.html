@@ -107,6 +107,14 @@
             </svg>
             Digest Settings
           </button>
+          <button class="nav-item newsletter-settings-btn" id="newsletter-settings-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 11a9 9 0 0 1 9 9"></path>
+              <path d="M4 4a16 16 0 0 1 16 16"></path>
+              <circle cx="5" cy="19" r="1"></circle>
+            </svg>
+            Newsletter Settings
+          </button>
         </nav>
 
         <div class="nav-section">
@@ -421,6 +429,166 @@
         <div class="modal-footer">
           <button class="btn secondary" id="digest-cancel-btn">Cancel</button>
           <button class="btn primary" id="digest-save-btn">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Newsletter Settings Modal -->
+    <div id="newsletter-modal" class="modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content newsletter-modal-content">
+        <div class="modal-header">
+          <h2>Newsletter Settings</h2>
+          <button class="btn icon modal-close-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="newsletter-description">Connect your Gmail accounts and automatically import newsletters from specific senders into Stash.</p>
+
+          <!-- Gmail Accounts Section -->
+          <div class="newsletter-section">
+            <h3>Gmail Accounts</h3>
+            <div id="gmail-accounts-list" class="gmail-accounts-list">
+              <!-- Dynamically populated -->
+            </div>
+            <button class="btn secondary" id="gmail-connect-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+              Connect Gmail Account
+            </button>
+          </div>
+
+          <!-- Sync Section -->
+          <div class="newsletter-section">
+            <h3>Sync Newsletters</h3>
+            <button class="btn primary" id="sync-newsletters-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 4v6h-6M1 20v-6h6"></path>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              Sync Now
+            </button>
+            <div id="sync-status" class="newsletter-status hidden"></div>
+          </div>
+
+          <!-- Newsletter Sources Section -->
+          <div class="newsletter-section">
+            <h3>Newsletter Sources</h3>
+            <div id="newsletter-sources-list" class="newsletter-sources-list">
+              <!-- Dynamically populated -->
+            </div>
+            <button class="btn secondary" id="add-newsletter-source-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+              Add Newsletter Source
+            </button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn secondary modal-close-btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Newsletter Source Modal -->
+    <div id="add-newsletter-source-modal" class="modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="newsletter-source-modal-title">Add Newsletter Source</h2>
+          <button class="btn icon modal-close-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="source-name">Newsletter Name *</label>
+            <input type="text" id="source-name" placeholder="e.g., Morning Brew" required>
+          </div>
+
+          <div class="form-group">
+            <label for="source-email-from">Sender Email *</label>
+            <input type="email" id="source-email-from" placeholder="e.g., crew@morningbrew.com" required>
+            <span class="field-hint">The email address this newsletter is sent from</span>
+          </div>
+
+          <div class="form-group">
+            <label for="source-subject-filter">Subject Filter (optional)</label>
+            <input type="text" id="source-subject-filter" placeholder="e.g., Daily Brief">
+            <span class="field-hint">Only import emails with this text in the subject</span>
+          </div>
+
+          <div class="form-group">
+            <label for="source-gmail-account">Gmail Account *</label>
+            <select id="source-gmail-account" required>
+              <option value="">Select Gmail Account</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="source-folder">Auto-assign to Folder (optional)</label>
+            <select id="source-folder">
+              <option value="">No folder</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="source-tags">Auto-tags (optional)</label>
+            <input type="text" id="source-tags" placeholder="newsletter, daily (comma-separated)">
+            <span class="field-hint">Automatically tag imported newsletters</span>
+          </div>
+
+          <div id="newsletter-source-status" class="newsletter-status hidden"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn secondary modal-close-btn">Cancel</button>
+          <button class="btn primary" id="save-newsletter-source-btn">Save Source</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Connect Gmail Account Modal -->
+    <div id="connect-gmail-modal" class="modal hidden">
+      <div class="modal-overlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Connect Gmail Account</h2>
+          <button class="btn icon modal-close-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p>Give this account a friendly name to help you identify it later.</p>
+
+          <div class="form-group">
+            <label for="gmail-account-name">Account Name</label>
+            <input type="text" id="gmail-account-name" placeholder="e.g., Personal, Work">
+          </div>
+
+          <div class="gmail-oauth-info">
+            <p><strong>What access do we need?</strong></p>
+            <ul>
+              <li>Read-only access to your Gmail messages</li>
+              <li>We never delete or modify your emails</li>
+              <li>You can revoke access anytime from your Google Account</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn secondary modal-close-btn">Cancel</button>
+          <button class="btn primary" id="proceed-gmail-auth-btn">Continue to Google</button>
         </div>
       </div>
     </div>

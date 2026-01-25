@@ -11,4 +11,9 @@ const CONFIG = {
   // Your user ID from Supabase (Authentication > Users)
   // For multi-user mode, this can be removed and auth will be required
   USER_ID: 'd2159a43-8832-44e5-b9c4-f2d8e76c70b1',
+
+  // Google OAuth Client ID for Gmail integration
+  // Get this from Google Cloud Console: https://console.cloud.google.com/
+  // Create OAuth 2.0 credentials and add your redirect URI
+  GOOGLE_OAUTH_CLIENT_ID: 'YOUR_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com',
 };
